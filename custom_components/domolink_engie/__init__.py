@@ -162,7 +162,7 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
                         "module_url": f"{FRONTEND_URL_PATH}/{PANEL_FILE_NAME}?v={VERSION}",
                     }
                 },
-                require_admin=False,
+                require_admin=True,
                 update=True,
             )
             domain_data["panel_registered"] = True
