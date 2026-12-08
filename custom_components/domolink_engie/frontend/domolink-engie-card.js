@@ -1642,7 +1642,7 @@
       if (hass && hass.callWS && now - this._lastWsFetch > 60000) {
         this._lastWsFetch = now;
         hass
-          .callWS({ type: "domolink_engie/get_snapshot" })
+          .callWS({ type: "domolink_engie/get_card_data" })
           .then((res) => {
             const accs = (res && res.accounts) || [];
             const cc = this._config.compte_contrat;

@@ -119,6 +119,93 @@ def _build_account_snapshot(
     }
 
 
+def _build_card_consumption_snapshot(
+    hass: HomeAssistant,
+    entry_id: str,
+    coord: EngieDataUpdateCoordinator,
+) -> dict[str, Any]:
+    """Build a non-sensitive consumption snapshot for Lovelace dashboard cards.
+
+    Intentionally excludes contract numbers, addresses, billing/payment records,
+    meter serials / PDL / PCE identifiers, and config entry options.
+    """
+    data = coord.data or {}
+    summary = data.get("summary") or {}
+    cc = coord.compte_contrat or summary.get("compte_contrat") or ""
+
+    entities_map: dict[str, str] = {}
+    try:
+        from homeassistant.helpers import entity_registry as er
+
+        ent_reg = er.async_get(hass)
+        prefix = f"engie_{cc}_"
+        for ent in er.async_entries_for_config_entry(ent_reg, entry_id):
+            uid = ent.unique_id or ""
+            key = uid[len(prefix):] if uid.startswith(prefix) else uid
+            entities_map[key] = ent.entity_id
+    except Exception:
+        pass
+
+    entry_options: dict[str, Any] = {}
+    try:
+        raw_opts = getattr(getattr(coord, "entry", None), "options", None)
+        if isinstance(raw_opts, dict):
+            entry_options = dict(raw_opts)
+    except Exception:
+        pass
+
+    raw_elec_releve = data.get("elec_releve") or {}
+    raw_gaz_releve = data.get("gaz_releve") or {}
+    raw_elec_contract = summary.get("elec_contract") or {}
+
+    zlinky_info = detect_and_resolve_zlinky(
+        hass,
+        options=entry_options,
+        elec_releve=raw_elec_releve,
+    )
+
+    elec_releve_safe = {
+        k: raw_elec_releve[k]
+        for k in ("dernierIndex", "dernierIndexHC", "dernierIndexHP", "latest_value", "dateDernierIndex")
+        if k in raw_elec_releve
+    }
+    gaz_releve_safe = {
+        k: raw_gaz_releve[k]
+        for k in ("dernierIndex", "latest_value", "dateDernierIndex")
+        if k in raw_gaz_releve
+    }
+    elec_contract_safe = {
+        k: raw_elec_contract[k]
+        for k in ("puissance", "typeComptage")
+        if k in raw_elec_contract
+    }
+
+    return {
+        "entry_id": entry_id,
+        "type_tarif": summary.get("type_tarif") or "",
+        "has_elec": bool(summary.get("has_elec")),
+        "has_gaz": bool(summary.get("has_gaz")),
+        "client_erl": bool(summary.get("client_erl")),
+        "elec_contract": elec_contract_safe,
+        "elec_releve": elec_releve_safe,
+        "gaz_releve": gaz_releve_safe,
+        "elec_variation": data.get("elec_variation") or {},
+        "gaz_variation": data.get("gaz_variation") or {},
+        "elec_daily": data.get("elec_daily") or [],
+        "gaz_daily": data.get("gaz_daily") or [],
+        "elec_monthly": data.get("elec_monthly") or [],
+        "gaz_monthly": data.get("gaz_monthly") or [],
+        "elec_hourly": data.get("elec_hourly") or [],
+        "est_elec": data.get("est_elec") or {},
+        "est_gaz": data.get("est_gaz") or {},
+        "hphc_jour": data.get("hphc_jour") or {},
+        "erl": data.get("erl") or {},
+        "zlinky": zlinky_info,
+        "last_sync_utc": data.get("last_sync_utc") or "",
+        "entities": entities_map,
+    }
+
+
 async def _async_register_frontend(hass: HomeAssistant) -> None:
     """Register static frontend assets, sidebar panel (all users), and custom Lovelace card."""
     domain_data = hass.data.setdefault(DOMAIN, {})
@@ -196,6 +283,7 @@ def _register_websocket_commands(hass: HomeAssistant) -> None:
             vol.Optional("entry_id"): str,
         }
     )
+    @websocket_api.require_admin
     @websocket_api.async_response
     async def ws_get_snapshot(
         hass: HomeAssistant,
@@ -204,6 +292,24 @@ def _register_websocket_commands(hass: HomeAssistant) -> None:
     ) -> None:
         accounts = [
             _build_account_snapshot(hass, eid, coord)
+            for eid, coord in _iter_coordinators(msg.get("entry_id"))
+        ]
+        connection.send_result(msg["id"], {"version": VERSION, "accounts": accounts})
+
+    @websocket_api.websocket_command(
+        {
+            vol.Required("type"): f"{DOMAIN}/get_card_data",
+            vol.Optional("entry_id"): str,
+        }
+    )
+    @websocket_api.async_response
+    async def ws_get_card_data(
+        hass: HomeAssistant,
+        connection: websocket_api.ActiveConnection,
+        msg: dict[str, Any],
+    ) -> None:
+        accounts = [
+            _build_card_consumption_snapshot(hass, eid, coord)
             for eid, coord in _iter_coordinators(msg.get("entry_id"))
         ]
         connection.send_result(msg["id"], {"version": VERSION, "accounts": accounts})
@@ -293,6 +399,7 @@ def _register_websocket_commands(hass: HomeAssistant) -> None:
         connection.send_result(msg["id"], {"version": VERSION, "accounts": accounts})
 
     websocket_api.async_register_command(hass, ws_get_snapshot)
+    websocket_api.async_register_command(hass, ws_get_card_data)
     websocket_api.async_register_command(hass, ws_refresh_now)
     websocket_api.async_register_command(hass, ws_import_history)
     websocket_api.async_register_command(hass, ws_save_zlinky_config)

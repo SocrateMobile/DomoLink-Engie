@@ -840,16 +840,6 @@ SENSOR_DESCRIPTIONS: tuple[EngieSensorDescription, ...] = (
                 or _extract_plan_mens_info(d)[0].get("mensualiteGaz")
             ),
             "prochaine_echeance": _extract_plan_mens_info(d)[0].get("date"),
-            "etat_paiement": _extract_plan_mens_info(d)[0].get("etatPaiement"),
-            "echeancier": [
-                {
-                    "date": it.get("date"),
-                    "montant": safe_float(it.get("montantMensualite")),
-                    "etat": it.get("etatPaiement"),
-                }
-                for it in (((d.get("billing") or {}).get("plan_mens") or {}).get("listPlanMensCourant") or [])[:6]
-                if isinstance(it, dict)
-            ],
         },
     ),
     EngieSensorDescription(
@@ -893,8 +883,6 @@ SENSOR_DESCRIPTIONS: tuple[EngieSensorDescription, ...] = (
         value_fn=lambda d: safe_float(_extract_latest_payment(d).get("montantTTC")),
         attrs_fn=lambda d: {
             "date": _extract_latest_payment(d).get("datePaiement"),
-            "moyen": _extract_latest_payment(d).get("moyenPaiement"),
-            "statut": _extract_latest_payment(d).get("statutPaiement"),
         },
     ),
     EngieSensorDescription(
