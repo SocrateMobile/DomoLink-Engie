@@ -15,6 +15,7 @@ from .const import (
     CONF_ACCESS_TOKEN,
     CONF_ID_TOKEN,
     CONF_REFRESH_TOKEN,
+    CONF_SHOW_SIDEBAR_PANEL,
     CONF_TOKEN_EXPIRES_AT,
     CONF_ZLINKY_DEVICE_PREFIX,
     CONF_ZLINKY_ENABLED,
@@ -205,12 +206,22 @@ def _build_card_consumption_snapshot(
     }
 
 
-async def _async_register_frontend(hass: HomeAssistant) -> None:
-    """Register static frontend assets, sidebar panel (all users), and custom Lovelace card."""
-    domain_data = hass.data.setdefault(DOMAIN, {})
-    if domain_data.get("static_registered") and domain_data.get("panel_registered"):
-        return
+def _is_sidebar_enabled(hass: HomeAssistant, entry: ConfigEntry | None = None) -> bool:
+    """Return True if at least one config entry has the sidebar panel enabled."""
+    config_entries_mgr = getattr(hass, "config_entries", None)
+    entries = config_entries_mgr.async_entries(DOMAIN) if config_entries_mgr else []
+    if entries:
+        return any(bool(e.options.get(CONF_SHOW_SIDEBAR_PANEL, True)) for e in entries)
+    if entry is not None:
+        return bool(entry.options.get(CONF_SHOW_SIDEBAR_PANEL, True))
+    return True
 
+
+async def async_sync_sidebar_panel(
+    hass: HomeAssistant, entry: ConfigEntry | None = None
+) -> None:
+    """Idempotently register or remove the DomoLink ENGIE sidebar panel."""
+    domain_data = hass.data.setdefault(DOMAIN, {})
     frontend_dir = os.path.join(os.path.dirname(__file__), "frontend")
     if not await hass.async_add_executor_job(os.path.isdir, frontend_dir):
         return
@@ -235,25 +246,37 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
 
             domain_data["static_registered"] = True
 
-        if not domain_data.get("panel_registered"):
-            frontend.async_register_built_in_panel(
-                hass,
-                component_name="custom",
-                sidebar_title=PANEL_TITLE,
-                sidebar_icon=PANEL_ICON,
-                frontend_url_path=PANEL_URL_PATH,
-                config={
-                    "_panel_custom": {
-                        "name": PANEL_NAME,
-                        "module_url": f"{FRONTEND_URL_PATH}/{PANEL_FILE_NAME}?v={VERSION}",
-                    }
-                },
-                require_admin=True,
-                update=True,
-            )
-            domain_data["panel_registered"] = True
+        if _is_sidebar_enabled(hass, entry):
+            if not domain_data.get("panel_registered"):
+                frontend.async_register_built_in_panel(
+                    hass,
+                    component_name="custom",
+                    sidebar_title=PANEL_TITLE,
+                    sidebar_icon=PANEL_ICON,
+                    frontend_url_path=PANEL_URL_PATH,
+                    config={
+                        "_panel_custom": {
+                            "name": PANEL_NAME,
+                            "module_url": f"{FRONTEND_URL_PATH}/{PANEL_FILE_NAME}?v={VERSION}",
+                        }
+                    },
+                    require_admin=True,
+                    update=True,
+                )
+                domain_data["panel_registered"] = True
+        else:
+            if domain_data.get("panel_registered"):
+                frontend.async_remove_panel(hass, PANEL_URL_PATH)
+                domain_data.pop("panel_registered", None)
     except Exception as err:
         _LOGGER.debug("DomoLink ENGIE frontend registration notice: %s", err)
+
+
+async def _async_register_frontend(
+    hass: HomeAssistant, entry: ConfigEntry | None = None
+) -> None:
+    """Register static frontend assets, sidebar panel (all users), and custom Lovelace card."""
+    await async_sync_sidebar_panel(hass, entry)
 
 
 def _register_websocket_commands(hass: HomeAssistant) -> None:
@@ -407,6 +430,7 @@ def _register_websocket_commands(hass: HomeAssistant) -> None:
 
 async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Apply updated options in-place on the coordinator without dropping state."""
+    await async_sync_sidebar_panel(hass, entry)
     coord = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if isinstance(coord, EngieDataUpdateCoordinator):
         coord.entry = entry
@@ -444,7 +468,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
 
-    await _async_register_frontend(hass)
+    await async_sync_sidebar_panel(hass, entry)
     _register_websocket_commands(hass)
 
     if not hass.services.has_service(DOMAIN, SERVICE_IMPORT_HISTORY):

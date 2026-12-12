@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 DOMAIN = "domolink_engie"
-VERSION = "1.3.7"
-PLATFORMS: list[str] = ["sensor", "binary_sensor"]
+VERSION = "1.3.8"
+PLATFORMS: list[str] = ["sensor", "binary_sensor", "switch"]
 
 # Frontend Panel & Lovelace Card
 FRONTEND_URL_PATH = "/domolink_engie_panel"
@@ -27,6 +27,7 @@ CONF_ID_PERSONNE = "id_personne"
 CONF_IMPORT_HISTORY = "import_history"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_BILLING_INTERVAL = "billing_interval"
+CONF_SHOW_SIDEBAR_PANEL = "show_sidebar_panel"
 
 # ZLinky_TIC (Zigbee2MQTT / ZHA / deCONZ / TIC) Configuration Keys
 CONF_ZLINKY_ENABLED = "zlinky_enabled"

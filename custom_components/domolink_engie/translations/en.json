@@ -60,6 +60,7 @@
         "title": "DomoLink ENGIE & ZLinky_TIC Real-Time Options",
         "description": "Configure polling intervals for ENGIE servers and auto/manual mapping for your ZLinky_TIC Zigbee adapter (Z2M, ZHA, deCONZ/Dresden, TIC).",
         "data": {
+          "show_sidebar_panel": "Show panel in sidebar",
           "scan_interval": "Consumption & meter update interval (minutes)",
           "billing_interval": "Billing & installment update interval (hours)",
           "zlinky_enabled": "Enable ZLinky_TIC / Teleinfo real-time integration",

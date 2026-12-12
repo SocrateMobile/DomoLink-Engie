@@ -21,6 +21,7 @@ from .const import (
     CONF_REFRESH_TOKEN,
     CONF_REF_BP,
     CONF_SCAN_INTERVAL,
+    CONF_SHOW_SIDEBAR_PANEL,
     CONF_TOKEN_EXPIRES_AT,
     CONF_USERNAME,
     CONF_ZLINKY_DEVICE_PREFIX,
@@ -369,6 +370,10 @@ class EngieOptionsFlowHandler(config_entries.OptionsFlow):
         default_prefix = str(opts.get(CONF_ZLINKY_DEVICE_PREFIX) or zlinky_info.get("device_prefix") or "")
 
         schema_dict: dict[Any, Any] = {
+            vol.Optional(
+                CONF_SHOW_SIDEBAR_PANEL,
+                default=bool(opts.get(CONF_SHOW_SIDEBAR_PANEL, True)),
+            ): bool,
             vol.Optional(CONF_SCAN_INTERVAL, default=current_scan): vol.All(
                 int, vol.Range(min=5, max=360)
             ),
