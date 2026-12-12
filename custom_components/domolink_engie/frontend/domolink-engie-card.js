@@ -1601,6 +1601,7 @@
       this._config = {
         mode: "moniteur_full",
         title: "Moniteur Énergie",
+        entry_id: "",
         compte_contrat: "",
         default_tab: "linky",
         default_period: "daily",
@@ -1645,8 +1646,13 @@
           .callWS({ type: "domolink_engie/get_card_data" })
           .then((res) => {
             const accs = (res && res.accounts) || [];
+            const eid = this._config.entry_id;
             const cc = this._config.compte_contrat;
-            this._snapshotAcc = (cc && accs.find((a) => a.compte_contrat === cc)) || accs[0] || null;
+            this._snapshotAcc =
+              (eid && accs.find((a) => a.entry_id === eid)) ||
+              (cc && accs.find((a) => a.compte_contrat === cc)) ||
+              accs[0] ||
+              null;
             this._lastHassSig = this._computeHassSig(this._hass);
             this._render();
           })

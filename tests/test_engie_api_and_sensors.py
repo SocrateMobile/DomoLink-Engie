@@ -928,16 +928,17 @@ def test_v132_ws_admin_requirements_and_entry_id_validation():
             if str(k) == "type":
                 by_type[v] = cmd
 
-    assert len(by_type) == 4
-    assert getattr(by_type[f"{const.DOMAIN}/get_snapshot"], "_require_admin", False) is False
-    for admin_cmd in ("refresh_now", "import_history", "save_zlinky_config"):
+    assert len(by_type) == 5
+    assert getattr(by_type[f"{const.DOMAIN}/get_card_data"], "_require_admin", False) is False
+    for admin_cmd in ("get_snapshot", "refresh_now", "import_history", "save_zlinky_config"):
         handler = by_type[f"{const.DOMAIN}/{admin_cmd}"]
         assert getattr(handler, "_require_admin", False) is True
 
-        non_admin_conn = MagicMock()
-        non_admin_conn.user = types.SimpleNamespace(is_admin=False)
-        asyncio.run(handler(fake_hass, non_admin_conn, {"id": 1, "entry_id": "missing"}))
-        non_admin_conn.send_error.assert_called_once_with(1, "unauthorized", "Unauthorized")
+        if admin_cmd in ("refresh_now", "import_history", "save_zlinky_config"):
+            non_admin_conn = MagicMock()
+            non_admin_conn.user = types.SimpleNamespace(is_admin=False)
+            asyncio.run(handler(fake_hass, non_admin_conn, {"id": 1, "entry_id": "missing"}))
+            non_admin_conn.send_error.assert_called_once_with(1, "unauthorized", "Unauthorized")
 
     # Admin calling save_zlinky_config with unknown entry_id -> not_found
     admin_conn = MagicMock()
@@ -1028,6 +1029,36 @@ def test_v132_no_blocking_isdir_in_async_functions():
                             raise AssertionError(
                                 f"Blocking os.path.isdir found in async def {node.name} in {fname}:{inner.lineno}"
                             )
+
+
+def test_v137_card_consumption_snapshot_excludes_erl_and_sensitive_fields():
+    """Verify _build_card_consumption_snapshot excludes raw erl payload and sensitive identifiers."""
+    init_mod = _load_mod("__init__")
+    fake_hass = MagicMock()
+    fake_hass.states.async_all.return_value = []
+    coord = types.SimpleNamespace(
+        compte_contrat="123456789",
+        entry=types.SimpleNamespace(options={"zlinky": "secret"}),
+        data={
+            "summary": {
+                "compte_contrat": "123456789",
+                "type_tarif": "HP/HC",
+                "has_elec": True,
+                "has_gaz": False,
+                "client_erl": True,
+            },
+            "erl": {"home": {"idPc": "12345678901234"}, "device_id": "erl-dev-1"},
+            "elec_daily": [{"date": "2026-12-10", "kwh": 12.3}],
+            "last_sync_utc": "2026-12-12T00:00:00Z",
+        },
+    )
+    snap = init_mod._build_card_consumption_snapshot(fake_hass, "entry_abc", coord)
+    assert snap["entry_id"] == "entry_abc"
+    assert "erl" not in snap
+    assert "compte_contrat" not in snap
+    assert "billing" not in snap
+    assert snap["elec_daily"] == [{"date": "2026-12-10", "kwh": 12.3}]
+
 
 
 

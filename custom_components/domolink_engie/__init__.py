@@ -199,7 +199,6 @@ def _build_card_consumption_snapshot(
         "est_elec": data.get("est_elec") or {},
         "est_gaz": data.get("est_gaz") or {},
         "hphc_jour": data.get("hphc_jour") or {},
-        "erl": data.get("erl") or {},
         "zlinky": zlinky_info,
         "last_sync_utc": data.get("last_sync_utc") or "",
         "entities": entities_map,
