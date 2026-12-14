@@ -164,6 +164,24 @@ def _install_ha_stubs() -> None:
     ep_mod.AddEntitiesCallback = Any
     sys.modules["homeassistant.helpers.entity_platform"] = ep_mod
 
+    sel_mod = types.ModuleType("homeassistant.helpers.selector")
+
+    class TextSelectorType:
+        PASSWORD = "password"
+
+    class TextSelectorConfig:
+        def __init__(self, **kwargs: Any) -> None:
+            self.config = kwargs
+
+    class TextSelector:
+        def __init__(self, config: Any = None) -> None:
+            self.config = config
+
+    sel_mod.TextSelector = TextSelector
+    sel_mod.TextSelectorConfig = TextSelectorConfig
+    sel_mod.TextSelectorType = TextSelectorType
+    sys.modules["homeassistant.helpers.selector"] = sel_mod
+
     uc_mod = types.ModuleType("homeassistant.helpers.update_coordinator")
 
     class DataUpdateCoordinator:

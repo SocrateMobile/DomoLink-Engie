@@ -9,6 +9,11 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .const import (
     CONF_ACCESS_TOKEN,
@@ -40,6 +45,13 @@ from .engie_api import (
 from .zlinky import detect_and_resolve_zlinky
 
 _LOGGER = logging.getLogger(__name__)
+
+_PASSWORD_SELECTOR = TextSelector(
+    TextSelectorConfig(
+        type=TextSelectorType.PASSWORD,
+        autocomplete="current-password",
+    )
+)
 
 
 def _format_factor_label(factor: dict[str, Any]) -> str:
@@ -152,7 +164,7 @@ class EngieConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required(CONF_USERNAME, default=self._username): str,
-                vol.Required("password"): str,
+                vol.Required("password"): _PASSWORD_SELECTOR,
                 vol.Optional(CONF_IMPORT_HISTORY, default=True): bool,
             }
         )
@@ -331,7 +343,7 @@ class EngieConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required(CONF_USERNAME, default=self._username): str,
-                vol.Required("password"): str,
+                vol.Required("password"): _PASSWORD_SELECTOR,
             }
         )
         return self.async_show_form(
